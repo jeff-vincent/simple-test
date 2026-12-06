@@ -2,7 +2,7 @@ name: Dev Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [main, delete-item]
   workflow_dispatch:
 
 env:
