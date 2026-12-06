@@ -1,0 +1,36 @@
+# ─────────────────────────────────────────────────────────────────
+# promote-gitops.yml — On PR merge, promote the exact, already-
+# reviewed values-prod.yaml (the values-<pr-number> artifact
+# pr-preview.yml uploaded) into a GitOps repo. Never re-renders at
+# merge time -- retrieves the identical artifact reviewers already
+# saw in the PR comment.
+#
+# See: https://kindling.sh/docs/github-actions#kindling-gitops-handoff
+#
+# Required repo secret:
+#   GITOPS_PAT   Token with push access to GITOPS_REPO below (and
+#                pull-requests:write if you set open-pr: true) --
+#                needs *only* access to that repo, not this one.
+#
+# This example promotes into simple-test itself (gitops-repo left
+# unset = current repo) for a minimal, self-contained full-flow test.
+# Point GITOPS_REPO at a real, separate GitOps repo for anything past
+# a first test run.
+# ─────────────────────────────────────────────────────────────────
+name: Promote to GitOps
+
+on:
+  pull_request:
+    types: [closed]
+
+jobs:
+  promote:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - uses: jeff-vincent/kindling/.github/actions/kindling-gitops-handoff@main
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
+          gitops-token: ${{ secrets.GITOPS_PAT }}

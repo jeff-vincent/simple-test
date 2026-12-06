@@ -137,3 +137,4 @@ jobs:
           echo "🌐 Inventory: http://${{ github.actor }}-inventory.localhost"
           echo "🌐 Orders:    http://${{ github.actor }}-orders.localhost"
           echo "🌐 UI:        http://${{ github.actor }}-ui.localhost"
+

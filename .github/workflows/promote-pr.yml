@@ -1,0 +1,34 @@
+# ─────────────────────────────────────────────────────────────────
+# promote-pr.yml — Manual counterpart to promote-gitops.yml, dispatched
+# by the kindling dashboard's "Promote now" button (C6) instead of
+# waiting for a real PR merge. Calls the *exact same*
+# kindling-gitops-handoff action promote-gitops.yml uses, with the
+# same inputs -- a manual promote and a real merge's automatic one are
+# therefore indistinguishable in outcome.
+#
+# The dashboard looks for a workflow file named exactly this
+# ("promote-pr.yml") by default -- see Settings -> GitHub Settings on
+# the dashboard's Pull Requests page if you rename it.
+#
+# Required repo secret: GITOPS_PAT (same as promote-gitops.yml).
+# ─────────────────────────────────────────────────────────────────
+name: Promote PR (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "PR number to promote (must already have a pr-preview.yml artifact)"
+        required: true
+
+permissions:
+  actions: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: jeff-vincent/kindling/.github/actions/kindling-gitops-handoff@main
+        with:
+          pr-number: ${{ inputs.pr_number }}
+          gitops-token: ${{ secrets.GITOPS_PAT }}

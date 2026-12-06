@@ -1,0 +1,77 @@
+# ─────────────────────────────────────────────────────────────────
+# pr-preview.yml — Deploy every PR's branch to the shared staging
+# cluster and post/update a single comment with the resulting
+# values-prod.yaml. Re-runs (and edits the same comment, never posts
+# a second one) on every subsequent push to the PR.
+#
+# See: https://kindling.sh/docs/github-actions#kindling-pr-preview
+#
+# Required repo secrets (Settings -> Secrets and variables -> Actions):
+#   STAGING_CONTEXT        Kubeconfig context name for the staging cluster
+#                          (not sensitive on its own, but kept as a secret
+#                          anyway so it's bound to -- and can never silently
+#                          drift out of sync with -- the STAGING_KUBECONFIG
+#                          secret below, rather than a plain value hardcoded
+#                          separately in this committed file)
+#   STAGING_KUBECONFIG     Kubeconfig YAML for *just* the staging cluster --
+#                          not your full ~/.kube/config (which likely also
+#                          has kind-dev and possibly other clusters in it).
+#                          Isolate just the one context first:
+#                            kubectl config view --minify --flatten \
+#                              --context <ctx> > staging-kubeconfig.yaml
+#                          Pasting the full multi-context file instead would
+#                          hand anyone who can trigger this workflow access
+#                          to every cluster in it, not just this one.
+#
+# Registry auth is NOT a repo secret at all -- the build-agent sidecar
+# that actually runs `kindling snapshot --deploy` is a long-running
+# container in the *dev* cluster with its own environment; it does not
+# inherit this workflow's env:/secrets.* context. Registry auth
+# (KINDLING_REGISTRY_USERNAME/KINDLING_REGISTRY_PASSWORD) has to already
+# be set on the CIRunnerPool's spec.buildAgentEnv instead, via a
+# secretKeyRef into a Secret that already exists in the dev cluster --
+# see https://kindling.sh/docs/github-actions#kindling-snapshot-deploy
+# ("Registry auth and --creds-config secrets need spec.buildAgentEnv").
+# One-time setup (run once against the dev cluster, not per workflow run):
+#   kubectl --context kind-dev create secret generic registry-credentials \
+#     --from-literal=username=<docker-hub-username> \
+#     --from-literal=password=<docker-hub-access-token>
+#   kindling runners -u jeff-vincent -r jeff-vincent/simple-test -t <gh-pat> \
+#     --enable-snapshot-deploy --cluster dev \
+#     --build-agent-env KINDLING_REGISTRY_USERNAME=registry-credentials:username \
+#     --build-agent-env KINDLING_REGISTRY_PASSWORD=registry-credentials:password
+#
+# Adjust REGISTRY below to match your own setup -- the value here matches
+# this repo's own manual staging testing so far.
+# ─────────────────────────────────────────────────────────────────
+name: PR Preview
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+env:
+  REGISTRY: docker.io/jdvincent
+
+jobs:
+  preview:
+    runs-on: [self-hosted, "${{ github.actor }}"]
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jeff-vincent/kindling/.github/actions/kindling-pr-preview@main
+        with:
+          name: pr-${{ github.event.pull_request.number }}
+          pr-number: ${{ github.event.pull_request.number }}
+          registry: ${{ env.REGISTRY }}
+          staging-context: ${{ secrets.STAGING_CONTEXT }}
+          staging-kubeconfig: ${{ secrets.STAGING_KUBECONFIG }}
+          # Single public entrypoint (ui proxies /api/* to gateway
+          # internally -- see ui/nginx.conf.template) + a resolvable,
+          # branch-scoped staging host. Only one service selected for
+          # public Ingress, so this never hits the service-prefixed
+          # multi-host naming path -- see C5 if you want to test that
+          # by adding more services here (comma-separated).
+          extra-args: "--staging-domain subnode1.xyz --ingress-services ui"
