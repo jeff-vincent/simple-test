@@ -44,6 +44,20 @@ def insert_order(order_id: str, product: str, qty: int) -> bool:
     return True
 
 
+def delete_order(order_id: str):
+    """Delete an order, returning the deleted row or None if not found."""
+    conn = _get_conn()
+    if conn is None:
+        raise ConnectionError("database unavailable")
+    with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+        cur.execute(
+            "DELETE FROM orders WHERE id = %s "
+            "RETURNING id, product, qty AS quantity, status",
+            (order_id,),
+        )
+        return cur.fetchone()
+
+
 def recent_orders(limit: int = 50):
     conn = _get_conn()
     if conn is None:

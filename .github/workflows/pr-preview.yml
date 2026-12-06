@@ -61,7 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: jeff-vincent/kindling/.github/actions/kindling-pr-preview@main
+      - uses: kindling-sh/kindling/.github/actions/kindling-pr-preview@c6-pr-preview-promote-ui
         with:
           name: pr-${{ github.event.pull_request.number }}
           pr-number: ${{ github.event.pull_request.number }}

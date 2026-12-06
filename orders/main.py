@@ -1,8 +1,9 @@
 """
 Orders service — FastAPI.
 
-POST /orders          create an order
-GET  /orders          list recent orders
+POST   /orders            create an order
+GET    /orders            list recent orders
+DELETE /orders/{id}       delete an order (restores inventory stock)
 GET  /api/v1/health   health / readiness
 GET  /api/v1/status   dependency connectivity
 """
@@ -78,3 +79,22 @@ def create_order(body: OrderIn):
 @app.get("/orders")
 def list_orders():
     return {"orders": db.recent_orders()}
+
+
+@app.delete("/orders/{order_id}")
+def delete_order(order_id: str):
+    try:
+        row = db.delete_order(order_id)
+    except ConnectionError:
+        raise HTTPException(503, "database unavailable")
+    if row is None:
+        raise HTTPException(404, "order not found")
+
+    q.publish_order_cancelled(row["id"], row["product"], row["quantity"])
+    logger.info("deleted order %s (%s x%s)", row["id"], row["product"], row["quantity"])
+    return OrderOut(
+        id=row["id"],
+        product=row["product"],
+        quantity=row["quantity"],
+        status="deleted",
+    )

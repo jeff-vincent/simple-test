@@ -2,7 +2,7 @@ name: Dev Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [main, delete-item]
   workflow_dispatch:
 
 env:
@@ -137,4 +137,3 @@ jobs:
           echo "🌐 Inventory: http://${{ github.actor }}-inventory.localhost"
           echo "🌐 Orders:    http://${{ github.actor }}-orders.localhost"
           echo "🌐 UI:        http://${{ github.actor }}-ui.localhost"
-
