@@ -60,6 +60,7 @@ export default function App() {
   const [product, setProduct] = useState('widget-a')
   const [quantity, setQuantity] = useState(1)
   const [submitting, setSubmitting] = useState(false)
+  const [deletingId, setDeletingId] = useState<Order['id'] | null>(null)
   const [toast, setToast] = useState<{
     message: string
     type: 'success' | 'error'
@@ -166,6 +167,38 @@ export default function App() {
       showToast('Failed to create order', 'error')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  /* ── Order deletion ──────────────────────────────────────────── */
+
+  const deleteOrder = async (order: Order) => {
+    setDeletingId(order.id)
+    try {
+      const res = await fetch(`/api/orders/${order.id}`, { method: 'DELETE' })
+      if (!res.ok) throw new Error('Failed to delete order')
+
+      showToast(`Order #${order.id} deleted — ${order.product} ×${order.quantity}`)
+      setActivity((prev) =>
+        [
+          {
+            id: ++nextActivityId,
+            message: `Deleted order #${order.id}: ${order.product} ×${order.quantity}`,
+            timestamp: new Date(),
+            type: 'order' as const,
+          },
+          ...prev,
+        ].slice(0, 50),
+      )
+      setOrders((prev) => prev.filter((o) => o.id !== order.id))
+
+      // Re-fetch soon + again after stock restore processes
+      setTimeout(fetchData, 500)
+      setTimeout(fetchData, 3000)
+    } catch {
+      showToast('Failed to delete order', 'error')
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -282,6 +315,7 @@ export default function App() {
                     <th>Qty</th>
                     <th>Status</th>
                     <th>Time</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
@@ -297,6 +331,16 @@ export default function App() {
                       </td>
                       <td className="subtle">
                         {new Date(o.created_at).toLocaleTimeString()}
+                      </td>
+                      <td>
+                        <button
+                          className="delete-btn"
+                          title="Delete order"
+                          disabled={deletingId === o.id}
+                          onClick={() => deleteOrder(o)}
+                        >
+                          {deletingId === o.id ? '…' : '🗑'}
+                        </button>
                       </td>
                     </tr>
                   ))}

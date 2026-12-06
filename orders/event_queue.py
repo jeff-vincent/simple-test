@@ -29,6 +29,24 @@ def publish_order_event(order_id: str, product: str, qty: int):
     )
 
 
+def publish_order_cancelled(order_id: str, product: str, qty: int):
+    """Compensating event: negative quantity restores stock in inventory."""
+    r = _get()
+    if r is None:
+        return
+    r.lpush(
+        "order_events",
+        json.dumps(
+            {
+                "order_id": order_id,
+                "product": product,
+                "quantity": -qty,
+                "type": "order_cancelled",
+            }
+        ),
+    )
+
+
 def queue_ok() -> str:
     r = _get()
     if r is None:
